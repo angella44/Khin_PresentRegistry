@@ -1,0 +1,521 @@
+openapi: 3.0.0
+servers: []
+info:
+  description: This is a simple API for managing users and their presents in a Present Registry
+  version: "1.0"
+  title: Present Registry API
+  contact:
+    email: groupTSH@unb.ca
+  license:
+    name: Apache 2.0
+    url: "http://www.apache.org/licenses/LICENSE-2.0.html"
+tags:
+  - name: auth
+    description: Operations related to login, logout, and signup
+  - name: verify
+    description: Operations related to verifying the registered user's email
+  - name: user-specific
+    description: Endpoints available only to the specific authenticated user specified by userId
+  - name: any authenticated user
+    description: Operations available to any authenticated user
+paths:
+  /api/auth/login:
+    get:
+      tags:
+        - auth
+      summary: Check authentication status
+      description: Check if the caller already has an active session.
+      responses:
+        "200":
+          description: Session exists
+        "401":
+          description: No session found
+
+    post:
+      tags:
+        - auth
+      summary: User login
+      description: Authenticates a user and establishes a session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  $ref: "#/components/schemas/email"
+                password:
+                  $ref: "#/components/schemas/password"
+      responses:
+        "200":
+          description: Login successful, session cookie set
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                description: The session cookie for subsequent requests
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  user_id:
+                    type: integer
+                  is_verified:
+                    type: boolean
+                example:
+                  status: "success"
+                  user_id: 6
+                  is_verified: true
+        "400":
+          description: Bad input
+        "401":
+          description: Incorrect email or password
+
+  /api/auth/logout:
+    delete:
+      tags:
+        - auth
+      summary: Log out the current user
+      description: Ends the session for the authenticated user.
+      responses:
+        "204":
+          description: Request processed successfully
+
+  /api/auth/signup:
+    post:
+      tags:
+        - auth
+      summary: Create a new user account
+      description: Registers a new user in the system.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  $ref: "#/components/schemas/email"
+                password:
+                  $ref: "#/components/schemas/password"
+      responses:
+        "201":
+          description: Account created successfully
+        "409":
+          description: Email address already exists
+
+  /api/verify:
+    get:
+      tags:
+        - verify
+      summary: Verify a user's email address
+      description: |
+        Verifies a user's email address using the provided verification token.
+        When the user clicks the verification link in the email, this endpoint validates the token and marks the email as verified.
+      parameters:
+        - in: query
+          name: token
+          required: true
+          schema:
+            $ref: "#/components/schemas/token"
+      responses:
+        "200":
+          description: Email successfully verified
+        "410":
+          description: Token doesn't exist or has expired
+
+    post:
+      tags:
+        - verify
+      summary: Request email verification
+      description: |
+        Initiates the email verification process by sending a verification email to the user.
+        The email will include a link with a verification token that the user can use to verify their email address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/email"
+      responses:
+        "201":
+          description: Verification email sent
+        "400":
+          description: Bad input
+
+  /api/auth/password-reset:
+    post:
+      tags:
+        - auth
+      summary: Request password reset
+      description: Sends a password reset email to the existing user's email using the provided address
+      requestBody:
+        description: The account's current email address
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/email"
+      responses:
+        "200":
+          description: If the email is registered, a reset link has been sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: If the email is registered, a reset link has been sent
+
+  /api/auth/password-reset/confirm:
+    post:
+      tags:
+        - auth
+      summary: Post-verification password reset procedure
+      description: |
+        Clicking on the link with the reset token in the email sent from /api/auth/password-reset
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  $ref: "#/components/schemas/token"
+                new_password:
+                  $ref: "#/components/schemas/password"
+                new_password_confirmation:
+                  $ref: "#/components/schemas/password"
+      responses:
+        "204":
+          description: Password reset successful
+
+  /api/presents:
+    get:
+      tags:
+        - any authenticated user
+      summary: Lists all presents
+      operationId: getPresentsPaged
+      description: Retrieves Presents table entries based on the optional queries provided
+      parameters:
+        - in: query
+          name: offset
+          description: optional pagination offset
+          required: false
+          schema:
+            $ref: "#/components/schemas/offset"
+        - in: query
+          name: limit
+          description: optional pagination limit
+          schema:
+            $ref: "#/components/schemas/limit"
+        - in: query
+          name: userId
+          description: optional userId to filter results by. Setting this will only return presents for the specified user.
+          schema:
+            $ref: "#/components/schemas/userId"
+        - in: query
+          name: sort
+          description: optional present property (key) to sort in ascending order by. If both the userId and sort="userId" input queries are provided, then sorting will default to presentId.
+          schema:
+            type: string
+            example: presentId
+
+      responses:
+        "200":
+          description: search results matching criteria
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PresentResponseBody"
+        "401":
+          description: Unauthorized
+
+  /api/users/{userId}:
+    put:
+      tags:
+        - user-specific
+      summary: Update the user's email
+      description: Update the authenticated user's email address
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: The ID number of the user
+          schema:
+            $ref: "#/components/schemas/userId"
+      requestBody:
+        description: New email address
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/email"
+      responses:
+        "201":
+          description: Email update successful
+          content:
+            application/json:
+              schema:
+                properties:
+                  message:
+                    type: string
+                    example: Verification email sent
+    delete:
+      tags:
+        - user-specific
+      summary: Delete the user's account
+      description: Delete the authenticated user's account
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: The ID number of the user
+          schema:
+            $ref: "#/components/schemas/userId"
+      responses:
+        "204":
+          description: Account deletion successful
+        "401":
+          description: Unauthorized
+
+  /api/users/{userId}/presents:
+    post:
+      tags:
+        - user-specific
+      summary: adds a present
+      operationId: addPresentForUser
+      description: Adds a present to the system for the authenticated user with userId
+      parameters:
+        - in: path
+          required: true
+          name: userId
+          description: The ID number of the user
+          schema:
+            $ref: "#/components/schemas/userId"
+      requestBody:
+        description: Present to add
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PresentRequestBody"
+      responses:
+        "201":
+          description: present added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  present_id:
+                    $ref: "#/components/schemas/presentId"
+                  title:
+                    $ref: "#/components/schemas/title"
+                  description:
+                    $ref: "#/components/schemas/description"
+                  desiredQuantity:
+                    $ref: "#/components/schemas/desiredQuantity"
+                  urlLink:
+                    $ref: "#/components/schemas/urlLink"
+        "401":
+          description: Unauthorized
+        "409":
+          description: A present with this title already exists
+
+    delete:
+      tags:
+        - user-specific
+      summary: Deletes all presents for the user
+      operationId: deleteAllUserPresents
+      description: Deletes all presents for the authenticated user with userId
+      parameters:
+        - in: path
+          required: true
+          name: userId
+          description: The ID number of the user
+          schema:
+            $ref: "#/components/schemas/userId"
+      responses:
+        "204":
+          description: All user's presents deleted successfully
+        "401":
+          description: Unauthorized
+
+  /api/users/{userId}/presents/{presentId}:
+    put:
+      tags:
+        - user-specific
+      summary: Update an existing present's information
+      description: Update an existing present's information for the authenticated user with userId
+      operationId: updatePresentById
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: The ID number of the user
+          schema:
+            $ref: "#/components/schemas/userId"
+        - name: presentId
+          in: path
+          required: true
+          description: The ID number of the present
+          schema:
+            $ref: "#/components/schemas/presentId"
+      requestBody:
+        description: Present information
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  $ref: "#/components/schemas/title"
+                description:
+                  $ref: "#/components/schemas/description"
+                desiredQuantity:
+                  $ref: "#/components/schemas/desiredQuantity"
+                urlLink:
+                  $ref: "#/components/schemas/urlLink"
+      responses:
+        "200":
+          description: Present update successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  present_id:
+                    $ref: "#/components/schemas/presentId"
+                  title:
+                    $ref: "#/components/schemas/title"
+                  description:
+                    $ref: "#/components/schemas/description"
+                  desiredQuantity:
+                    $ref: "#/components/schemas/desiredQuantity"
+                  urlLink:
+                    $ref: "#/components/schemas/urlLink"
+        "401":
+          description: Unauthorized
+
+    delete:
+      tags:
+        - user-specific
+      summary: Delete an existing present
+      description: Delete an existing present with presentId for the authenticated user with userId
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: The ID number of the user
+          schema:
+            $ref: "#/components/schemas/userId"
+        - name: presentId
+          in: path
+          required: true
+          description: The ID number of the present
+          schema:
+            $ref: "#/components/schemas/presentId"
+      responses:
+        "204":
+          description: Present deleted successfully
+        "401":
+          description: Unauthorized
+        "404":
+          description: Resource not found
+
+components:
+  schemas:
+    PresentResponseBody:
+      type: object
+      properties:
+        presentId:
+          $ref: "#/components/schemas/presentId"
+        userId:
+          $ref: "#/components/schemas/userId"
+        title:
+          $ref: "#/components/schemas/title"
+        description:
+          $ref: "#/components/schemas/description"
+        desiredQuantity:
+          $ref: "#/components/schemas/desiredQuantity"
+        urlLink:
+          $ref: "#/components/schemas/urlLink"
+
+    PresentRequestBody:
+      type: object
+      required:
+        - title
+        - desiredQuantity
+      properties:
+        title:
+          $ref: "#/components/schemas/title"
+        description:
+          $ref: "#/components/schemas/description"
+        desiredQuantity:
+          $ref: "#/components/schemas/desiredQuantity"
+        urlLink:
+          $ref: "#/components/schemas/urlLink"
+
+    presentId:
+      type: integer
+      format: int32
+      minimum: 1
+      example: 6
+
+    userId:
+      type: integer
+      format: int32
+      minimum: 1
+      example: 6
+
+    email:
+      type: string
+      format: email
+      example: user@unb.ca
+
+    password:
+      type: string
+      format: password
+      example: S0m3R@nd0mPas$word!23
+
+    title:
+      type: string
+      example: Louis Vuitton Porte-Cartes Magnet
+
+    description:
+      type: string
+      example: "Fashioned from Monogram Eclipse canvas, the Porte-Cartes Magnet cardholder includes magnets in its design so that it can be attached to any iPhone equipped with MagSafe technology. This practical accessory boasts two card slots, cut in the shape of the House’s historic V form. It’s signed “Louis Vuitton Paris” on the back."
+
+    desiredQuantity:
+      type: integer
+      format: int8
+      minimum: 1
+      example: 1
+
+    urlLink:
+      type: string
+      format: url
+      example: "https://ca.louisvuitton.com/eng-ca/products/porte-cartes-magnet-monogram-eclipse-nvprod5790125v/M12602"
+
+    token:
+      type: string
+      format: token
+      minLength: 64
+      maxLength: 64
+      example: 9684360c75a659a6ef7aa4c1bc833b74ce0f95786d4376d1434c9d2953469c77
+
+    offset:
+      type: integer
+      format: int32
+      minimum: 0
+      example: 0
+    limit:
+      type: integer
+      format: int32
+      minimum: 1
+      example: 10

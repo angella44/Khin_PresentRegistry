@@ -1,0 +1,87 @@
+Sign Up
+curl -X POST http://cs3103.cs.unb.ca:8041/api/auth/signup \
+  -H "Content-Type: application/json" \
+  -c cookies.txt \
+  -d '{"email": "<email>", "password": "<password>"}'
+
+Verification
+Check the token in the sql using “SELECT * FROM Verification;”
+curl -X GET "http://cs3103.cs.unb.ca:8041/api/verify?token=<TOKEN>"
+
+Login 
+curl -X POST http://cs3103.cs.unb.ca:8041/api/auth/login \
+  -H "Content-Type: application/json" \
+  -c cookies.txt \
+  -d '{
+    "email": "<email>",
+    "password": "<password>"
+}'
+
+Check Login Status 
+curl -X GET http://cs3103.cs.unb.ca:8041/api/auth/login -b cookies.txt
+
+Adding Present
+curl -X POST http://cs3103.cs.unb.ca:8041/api/users/<user_id>/presents \
+  -H "Content-Type: application/json" \
+  -b cookies.txt \
+  -d '{
+    "title": "Nintendo Switch",
+    "description": "The new OLED model",
+    "desiredQuantity": 1,
+    "urlLink": "https://www.nintendo.com/"
+}'
+
+List all presents
+curl -X GET http://cs3103.cs.unb.ca:8041/api/presents -b cookies.txt
+
+Update the present
+curl -X PUT http://cs3103.cs.unb.ca:8041/api/users/<user_id>/presents/<present_id>\
+  -H "Content-Type: application/json" \
+  -b cookies.txt \
+  -d '{
+    "title": "Switch OLED",
+    "description": "Updated description",
+    "desiredQuantity": 2,
+    "urlLink": "https://www.nintendo.com/oled"
+}'
+
+Deleting a specific present
+curl -X DELETE http://cs3103.cs.unb.ca:8041/api/users/<user_id>/presents/<present_id
+> -b cookies.txt
+
+Deleting all presents
+curl -X DELETE http://cs3103.cs.unb.ca:8041/api/users/<user_id>/presents -b cookies.txt
+
+Update Email
+curl -X PUT http://cs3103.cs.unb.ca:8041/api/users/<user_id> \
+  -H "Content-Type: application/json" \
+  -b cookies.txt \
+  -d '{"email": "<new email>"}'
+
+Check the verification token in sql using “SELECT * FROM Verification;”
+
+curl -X GET “http://cs3103.cs.unb.ca:8041/api/verify?token=<TOKEN>”
+
+Logout 
+curl -X DELETE http://cs3103.cs.unb.ca:8041/api/auth/logout -b cookies.txt
+
+Delete Account 
+curl -X DELETE http://cs3103.cs.unb.ca:8041/api/users/<user_id> -b cookies.txt
+
+Request Password Reset Link
+curl -X POST http://cs3103.cs.unb.ca:8041/api/auth/password-reset \
+  -H "Content-Type: application/json" \
+  -d '{"email": "<email>"}'
+
+Password Reset
+Check the token in the sql using “SELECT token FROM PasswordResetTokens;”
+
+curl -X POST http://cs3103.cs.unb.ca:8041/api/auth/password-reset/confirm \
+  -H "Content-Type: application/json" \
+  -d '{
+    "token": "<TOKEN>",
+    "new_password": "NewPassword123!",
+    "new_password_confirmation": "NewPassword123!"
+}'
+
+
